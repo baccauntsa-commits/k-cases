@@ -1,3 +1,5 @@
+import crypto from 'node:crypto';
+import express from 'express';
 import { config, ECONOMY, CASES, MULTIPLIERS } from './config.js';
 import { pool, tx } from './db.js';
 import { verifyInitData, isSubscribed, rateLimit } from './auth.js';
