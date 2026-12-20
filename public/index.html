@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>K Cases</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://sad.adsgram.ai/js/sad.min.js"></script>
+<style>
+  :root { --bg:#0b0b0f; --card:#15151d; --card2:#1c1c26; --text:#fff; --muted:#9a9aa8; --accent:#fff; --red:#ff4d4f; --green:#4ade80; }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; }
+  body { background:var(--bg); color:var(--text); font-family:-apple-system,'Segoe UI',Roboto,sans-serif; display:flex; flex-direction:column; overflow:hidden; }
+  #app { display:none; flex-direction:column; height:100%; }
+
+  /* ---------- Экраны-гейты ---------- */
+  .gate { display:none; position:fixed; inset:0; background:var(--bg); z-index:100; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:24px; }
+  .gate.on { display:flex; }
+  .gate .cross { font-size:96px; color:var(--red); line-height:1; margin-bottom:16px; }
+  .gate h2 { font-size:22px; margin-bottom:10px; }
+  .gate p { color:var(--muted); font-size:15px; margin-bottom:24px; max-width:320px; }
+  .btn { display:block; width:100%; max-width:320px; padding:14px; margin:8px 0; border:none; border-radius:14px; font-size:16px; font-weight:600; cursor:pointer; background:var(--card2); color:var(--text); }
+  .btn.primary { background:#fff; color:#0b0b0f; }
+  .btn:active { transform:scale(.98); }
+
+  /* ---------- Верхняя панель ---------- */
+  header { display:flex; align-items:center; justify-content:space-between; padding:12px 16px; }
+  header .logo { font-weight:800; font-size:20px; }
+  header .logo span { color:var(--muted); font-weight:400; }
+  .balance { background:var(--card); border-radius:12px; padding:8px 14px; font-weight:700; font-size:16px; }
+
+  /* ---------- Контент ---------- */
+  main { flex:1; overflow-y:auto; padding:0 16px 90px; }
+  .page { display:none; }
+  .page.on { display:block; }
+
+  .cases { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; }
+  @media (min-width:420px){ .cases{ grid-template-columns:repeat(3,1fr); } }
+  .case { background:var(--card); border-radius:18px; padding:18px 12px 14px; text-align:center; position:relative; overflow:hidden; }
+  .case .k { font-size:64px; font-weight:900; line-height:1; text-shadow:0 0 24px currentColor; transition:transform .15s; }
+  .case .price { margin-top:10px; font-size:14px; font-weight:700; background:var(--card2); display:inline-block; padding:4px 12px; border-radius:10px; }
+  .case.shake .k { animation:shake .5s; }
+  @keyframes shake { 0%,100%{transform:translateX(0) rotate(0)} 20%{transform:translateX(-6px) rotate(-4deg)} 40%{transform:translateX(6px) rotate(4deg)} 60%{transform:translateX(-5px) rotate(-3deg)} 80%{transform:translateX(5px) rotate(3deg)} }
+  .case .flash { position:absolute; inset:0; background:radial-gradient(circle,#fff 0%,transparent 70%); opacity:0; pointer-events:none; }
+  .case .flash.go { animation:flash .6s ease-out; }
+  @keyframes flash { 0%{opacity:1} 100%{opacity:0} }
+
+  .win { position:fixed; inset:0; z-index:90; display:none; align-items:center; justify-content:center; flex-direction:column; background:rgba(11,11,15,.92); text-align:center; }
+  .win.on { display:flex; }
+  .win .amount { font-size:56px; font-weight:900; color:var(--green); text-shadow:0 0 30px var(--green); }
+  .win .lbl { color:var(--muted); margin:8px 0 20px; }
+
+  .card { background:var(--card); border-radius:16px; padding:16px; margin-bottom:12px; }
+  .card h3 { font-size:16px; margin-bottom:6px; }
+  .card p { color:var(--muted); font-size:14px; line-height:1.45; }
+  .card .row { display:flex; align-items:center; justify-content:space-between; margin-top:12px; gap:10px; }
+  .small { font-size:13px; color:var(--muted); }
+  .btn.sm { padding:10px 16px; width:auto; margin:0; font-size:14px; border-radius:10px; }
+  .pkgs { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-top:12px; }
+  .pkg { background:var(--card2); border-radius:14px; padding:14px; text-align:center; cursor:pointer; }
+  .pkg b { font-size:18px; }
+  .pkg div { color:var(--muted); font-size:13px; margin-top:4px; }
+
+  .hist { display:flex; flex-direction:column; gap:8px; }
+  .hist .item { background:var(--card); border-radius:12px; padding:12px 14px; display:flex; justify-content:space-between; align-items:center; font-size:14px; }
+  .hist .plus { color:var(--green); font-weight:700; }
+  .hist .minus { color:var(--red); font-weight:700; }
+  .hist .when { color:var(--muted); font-size:12px; }
+  .badge { font-size:12px; padding:3px 8px; border-radius:8px; background:var(--card2); }
+  .badge.pending{ color:#fbbf24; } .badge.done{ color:var(--green); } .badge.returned{ color:var(--red); }
+
+  /* ---------- Табы ---------- */
+  nav { position:fixed; bottom:0; left:0; right:0; display:flex; background:var(--card); border-top:1px solid #23232e; padding:6px 0 calc(6px + env(safe-area-inset-bottom)); z-index:50; }
+  nav button { flex:1; background:none; border:none; color:var(--muted); font-size:11px; padding:6px 0; cursor:pointer; }
+  nav button .ic { display:block; font-size:20px; margin-bottom:2px; }
+  nav button.on { color:#fff; font-weight:700; }
+</style>
+</head>
+<body>
+
+<!-- 18+ гейт -->
+<div id="gateAge" class="gate on">
+  <h2>🔞 Только для взрослых</h2>
+  <p>Приложение предназначено для лиц старше 18 лет. Подтверди свой возраст, чтобы продолжить.</p>
+  <button class="btn primary" onclick="confirmAge()">Мне есть 18</button>
+</div>
+
+<!-- Гейт подписки -->
+<div id="gateSub" class="gate">
+  <div class="cross">✕</div>
+  <h2>Нужна подписка на канал</h2>
+  <p>Подпишись на канал, чтобы играть. Это обязательное условие.</p>
+  <button class="btn primary" onclick="openChannel()">Подписаться</button>
+  <button class="btn" onclick="checkSub(true)">Я подписался</button>
+</div>
+
+<div id="app">
+  <header>
+    <div class="logo">K <span>Cases</span></div>
+    <div class="balance"><span id="bal">0</span> K</div>
+  </header>
+
+  <main>
+    <!-- КЕЙСЫ -->
+    <section id="page-cases" class="page on">
+      <div class="cases" id="casesGrid"></div>
+      <p class="small" style="margin-top:12px;text-align:center">Открытие кейса — это игра. Выигрыш не гарантирован.</p>
+    </section>
+
+    <!-- ЗАДАНИЯ -->
+    <section id="page-tasks" class="page">
+      <div class="card">
+        <h3>📺 Смотреть рекламу</h3>
+        <p>+1 K за просмотр. Максимум 2 просмотра в час.</p>
+        <div class="row">
+          <span class="small" id="adLeft">Просмотров осталось: 2</span>
+          <button class="btn sm primary" id="adBtn" onclick="watchAd()">Смотреть</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>📢 Подписка на канал</h3>
+        <p>Разовый бонус +15 K за подписку на наш канал.</p>
+        <div class="row">
+          <span class="small" id="subState"></span>
+          <button class="btn sm" onclick="openChannel()">Открыть канал</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- КОШЕЛЁК -->
+    <section id="page-wallet" class="page">
+      <div class="card">
+        <h3>⭐ Купить K за Stars</h3>
+        <p>1 ⭐ = 3 K. Пополняй баланс и открывай кейсы.</p>
+        <div class="pkgs" id="pkgs"></div>
+      </div>
+      <div class="card">
+        <h3>🎁 Вывод в подарок</h3>
+        <p>Ровно 150 K = подарок на 15 ⭐ (курс 10 K = 1 ⭐). Заявка обрабатывается вручную.</p>
+        <p class="small" style="margin-top:8px">Подарок отправляется вручную, только если у тебя открыт чат с ботом и нет ограничений на получение подарков (не для звёзд и не для Telegram Premium). Если отправить нельзя — заявка отклоняется, K возвращаются.</p>
+        <div class="row">
+          <span class="small" id="wdState"></span>
+          <button class="btn sm primary" id="wdBtn" onclick="withdraw()">Вывести 150 K</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ИСТОРИЯ -->
+    <section id="page-history" class="page">
+      <div class="hist" id="histList"></div>
+    </section>
+  </main>
+
+  <nav>
+    <button class="on" data-page="cases" onclick="go('cases',this)"><span class="ic">🎁</span>Кейсы</button>
+    <button data-page="tasks" onclick="go('tasks',this)"><span class="ic">📋</span>Задания</button>
+    <button data-page="wallet" onclick="go('wallet',this)"><span class="ic">👛</span>Кошелёк</button>
+    <button data-page="history" onclick="go('history',this)"><span class="ic">🕘</span>История</button>
+  </nav>
+</div>
+
+<!-- Экран выигрыша -->
+<div id="winScreen" class="win">
+  <div class="amount" id="winAmount">+0 K</div>
+  <div class="lbl">Твой выигрыш</div>
+  <button class="btn primary" style="max-width:220px" onclick="closeWin()">Забрать</button>
+</div>
+
+<script>
+const tg = window.Telegram?.WebApp;
+tg?.ready(); tg?.expand();
+const haptic = (type='light') => { try { tg?.HapticFeedback?.impactOccurred(type); } catch(e){} };
+
+const API = '/api';
+const HDR = { 'Content-Type':'application/json', 'X-Init-Data': tg?.initData || '' };
+
+let me = null;
+let adSession = null;
+let adTimer = null;
+let adCounter = 0;
+
+async function api(path, body, method) {
+  const res = await fetch(API + path, {
+    method: method || (body ? 'POST' : 'GET'),
+    headers: HDR,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.error || 'error'), { data });
+  return data;
+}
+
+/* ---------- Гейты ---------- */
+async function confirmAge() {
+  haptic();
+  try { await api('/age', {}); } catch(e){}
+  document.getElementById('gateAge').classList.remove('on');
+  await checkSub(false);
+}
+
+function openChannel() {
+  haptic();
+  const ch = (me && me.channel) || '@kcoinsScase';
+  tg?.openTelegramLink?.(`https://t.me/${ch.replace('@','')}`);
+  if (!tg?.openTelegramLink) window.open(`https://t.me/${ch.replace('@','')}`, '_blank');
+}
+
+async function checkSub(manual) {
+  try { me = await api('/me'); } catch(e){ return; }
+  renderMe();
+  if (me.subscribed) {
+    document.getElementById('gateSub').classList.remove('on');
+    document.getElementById('app').style.display = 'flex';
+    if (manual) { haptic('success'); loadHistory(); }
+  } else {
+    document.getElementById('app').style.display = 'none';
+    document.getElementById('gateSub').classList.add('on');
+  }
+}
+
+/* ---------- Рендер ---------- */
+function renderMe() {
+  document.getElementById('bal').textContent = me.balance;
+  // Кейсы
+  const grid = document.getElementById('casesGrid');
+  grid.innerHTML = '';
+  for (const c of me.cases) {
+    const el = document.createElement('div');
+    el.className = 'case'; el.id = 'case' + c.id;
+    const sat = 85, light = 55;
+    el.innerHTML = `<div class="flash"></div>
+      <div class="k" style="color:hsl(${c.hue},${sat}%,${light}%)">K</div>
+      <div class="price">${c.price} K</div>`;
+    el.onclick = () => openCase(c, el);
+    grid.appendChild(el);
+  }
+  // Пакеты
+  const pk = document.getElementById('pkgs');
+  pk.innerHTML = '';
+  for (const s of me.packages) {
+    const el = document.createElement('div');
+    el.className = 'pkg';
+    el.innerHTML = `<b>${s} ⭐</b><div>= ${s * me.stars_rate} K</div>`;
+    el.onclick = () => buyStars(s);
+    pk.appendChild(el);
+  }
+  updateWalletState();
+  updateAdState();
+  const ss = document.getElementById('subState');
+  ss.textContent = me.sub_bonus ? 'Бонус получен ✓' : 'Бонус ещё не получен';
+}
+
+function updateWalletState() {
+  const st = document.getElementById('wdState');
+  const btn = document.getElementById('wdBtn');
+  const hours = me.min_age_hours;
+  if (me.balance >= me.withdraw_k) {
+    st.textContent = `Доступно: ${me.balance} K`;
+    btn.disabled = false; btn.style.opacity = 1;
+  } else {
+    st.textContent = `Нужно 150 K (у тебя ${me.balance})`;
+    btn.disabled = true; btn.style.opacity = .5;
+  }
+  btn.onclick = withdraw;
+}
+
+function updateAdState() {
+  document.getElementById('adLeft').textContent =
+    `Просмотров осталось: ${Math.max(0, 2 - adCounter)}/в час`;
+}
+
+/* ---------- Кейсы ---------- */
+async function openCase(c, el) {
+  haptic();
+  if (el.classList.contains('shake')) return;
+  el.classList.add('shake');
+  try {
+    const r = await api('/cases/open', { case_id: c.id });
+    setTimeout(() => {
+      el.classList.remove('shake');
+      const f = el.querySelector('.flash');
+      f.classList.add('go');
+      haptic('medium');
+      setTimeout(() => {
+        f.classList.remove('go');
+        document.getElementById('winAmount').textContent = `+${r.reward} K`;
+        document.getElementById('winScreen').classList.add('on');
+        me.balance = r.balance;
+        document.getElementById('bal').textContent = r.balance;
+        updateWalletState();
+        haptic('heavy');
+      }, 600);
+    }, 500);
+  } catch (e) {
+    el.classList.remove('shake');
+    const msg = e.data?.error === 'not_enough_k' ? 'Недостаточно K'
+      : e.data?.error === 'cooldown' ? 'Слишком часто, подожди пару секунд'
+      : e.data?.error === 'subscribe_required' ? checkSub(false)
+      : 'Ошибка, попробуй ещё раз';
+    if (typeof msg === 'string') alert(msg);
+  }
+}
+
+function closeWin() { document.getElementById('winScreen').classList.remove('on'); haptic(); }
+
+/* ---------- Реклама ---------- */
+let AdsgramController = null;
+function initAds() {
+  if (!window.Adsgram || !me?.adsgram_block_id) return null;
+  try {
+    return window.Adsgram.init({ blockId: me.adsgram_block_id });
+  } catch(e){ return null; }
+}
+
+function watchAd() {
+  haptic();
+  if (adCounter >= 2) { alert('Лимит просмотров в час исчерпан'); return; }
+  if (!AdsgramController) AdsgramController = initAds();
+  if (!AdsgramController) { alert('Реклама недоступна'); return; }
+  AdsgramController.show().then(async () => {
+    // пользователь досмотрел — фиксируем старт и финиш на сервере
+    try {
+      const s = await api('/ad/start', {});
+      adSession = s.ad_id;
+      adTimer = setTimeout(finishAd, (s.min_seconds + 1) * 1000);
+      document.getElementById('adBtn').textContent = 'Подтверждение…';
+      document.getElementById('adBtn').disabled = true;
+    } catch(e){ alert('Ошибка рекламы'); }
+  }).catch(() => {});
+}
+
+async function finishAd() {
+  clearTimeout(adTimer);
+  try {
+    const r = await api('/ad/finish', { ad_id: adSession });
+    adCounter++;
+    me.balance = r.balance;
+    document.getElementById('bal').textContent = r.balance;
+    updateAdState(); updateWalletState();
+    haptic('success');
+    alert(`+${r.reward} K за просмотр рекламы!`);
+  } catch (e) {
+    alert(e.data?.error === 'hour_limit' ? 'Лимит 2 просмотра в час' : 'Реклама не засчитана');
+  }
+  document.getElementById('adBtn').textContent = 'Смотреть';
+  document.getElementById('adBtn').disabled = false;
+}
+
+/* ---------- Кошелёк ---------- */
+async function buyStars(stars) {
+  haptic();
+  try {
+    const { link } = await api('/buy/link', { stars });
+    tg?.openInvoice?.(link, async (status) => {
+      if (status === 'paid') { await checkSub(false); haptic('success'); }
+    });
+    if (!tg?.openInvoice) window.open(link, '_blank');
+  } catch (e) { alert('Не удалось создать счёт'); }
+}
+
+async function withdraw() {
+  haptic();
+  if (me.balance < me.withdraw_k) return;
+  if (!confirm(`Списать ${me.withdraw_k} K и создать заявку на подарок (${me.withdraw_stars} ⭐)?`)) return;
+  try {
+    const r = await api('/withdraw', {});
+    me.balance = 0;
+    document.getElementById('bal').textContent = 0;
+    updateWalletState();
+    haptic('success');
+    alert(`Заявка #${r.id} создана! Ожидай обработки администратором.`);
+  } catch (e) {
+    const msg = {
+      not_enough_k: 'Недостаточно K',
+      account_too_new: `Вывод доступен через ${Math.ceil(e.data?.hours_left || 0)} ч после первого входа`,
+      subscribe_required: null,
+    }[e.data?.error] || 'Ошибка создания заявки';
+    if (msg === null) checkSub(false); else alert(msg);
+  }
+}
+
+/* ---------- История ---------- */
+const KIND_LABEL = { open:'Открытие кейса', buy:'Покупка K', ad:'Реклама', sub:'Бонус за подписку', withdraw:'Заявка на вывод', refund:'Возврат' };
+async function loadHistory() {
+  try {
+    const { tx, withdrawals } = await api('/history');
+    const list = document.getElementById('histList');
+    list.innerHTML = '';
+    for (const w of withdrawals) {
+      const el = document.createElement('div');
+      el.className = 'item';
+      el.innerHTML = `<div>Заявка на вывод #${w.id}<div class="when">${new Date(w.created_at).toLocaleString('ru')}</div></div>
+        <div style="text-align:right"><span class="badge ${w.status}">${{pending:'ожидание',done:'выполнена',returned:'возврат'}[w.status]}</span><div class="when">-${w.amount_k} K</div></div>`;
+      list.appendChild(el);
+    }
+    for (const t of tx) {
+      const el = document.createElement('div');
+      el.className = 'item';
+      el.innerHTML = `<div>${KIND_LABEL[t.kind] || t.kind}${t.details ? `<div class="when">${t.details}</div>` : ''}<div class="when">${new Date(t.created_at).toLocaleString('ru')}</div></div>
+        <div class="${t.amount_k >= 0 ? 'plus' : 'minus'}">${t.amount_k >= 0 ? '+' : ''}${t.amount_k} K</div>`;
+      list.appendChild(el);
+    }
+    if (!tx.length && !withdrawals.length) list.innerHTML = '<p class="small" style="text-align:center">Пока пусто</p>';
+  } catch(e){}
+}
+
+/* ---------- Навигация ---------- */
+function go(page, btn) {
+  haptic();
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('on'));
+  document.getElementById('page-' + page).classList.add('on');
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('on'));
+  btn.classList.add('on');
+  if (page === 'history') loadHistory();
+}
+
+/* ---------- Старт ---------- */
+(async function init() {
+  // Проверка возраста: если уже подтверждён (age_ok в /me) — пропускаем гейт
+  try {
+    me = await api('/me');
+    if (me.age_ok) {
+      document.getElementById('gateAge').classList.remove('on');
+      if (me.subscribed) {
+        document.getElementById('app').style.display = 'flex';
+        renderMe();
+      } else {
+        document.getElementById('gateSub').classList.add('on');
+      }
+    }
+  } catch (e) {
+    // initData невалиден — покажем 18+ гейт, дальше всё равно потребуется валидный initData
+  }
+})();
+</script>
+</body>
+</html>
