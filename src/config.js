@@ -29,16 +29,16 @@ export const ECONOMY = {
 
 // --- Кейсы: 10 штук, hue от 120 (зелёный) до 0 (красный) ---
 export const CASES = [
-  { id: 1,  name: 'Зелёный',   price: 5,   hue: 120 },
-  { id: 2,  name: 'Салатовый', price: 10,  hue: 107 },
-  { id: 3,  name: 'Лаймовый',  price: 15,  hue: 93 },
-  { id: 4,  name: 'Жёлтый',    price: 20,  hue: 80 },
-  { id: 5,  name: 'Золотой',   price: 30,  hue: 67 },
-  { id: 6,  name: 'Оранжевый', price: 40,  hue: 53 },
-  { id: 7,  name: 'Коралловый',price: 50,  hue: 40 },
-  { id: 8,  name: 'Алый',      price: 60,  hue: 27 },
-  { id: 9,  name: 'Тёмно-красный', price: 80, hue: 13 },
-  { id: 10, name: 'Красный',   price: 100, hue: 0, maxReward: 150, maxChance: 10 },
+  { id: 1,  name: 'Дешёвый максимум', price: 5,   hue: 120 },
+  { id: 2,  name: 'База',             price: 10,  hue: 107 },
+  { id: 3,  name: 'На удачу',         price: 15,  hue: 93 },
+  { id: 4,  name: 'Средний класс',    price: 20,  hue: 80 },
+  { id: 5,  name: 'Золотая жила',     price: 30,  hue: 67 },
+  { id: 6,  name: 'Дороговато?',      price: 40,  hue: 53 },
+  { id: 7,  name: 'Хай-ролл',         price: 50,  hue: 40 },
+  { id: 8,  name: 'Риск-кейс',        price: 60,  hue: 27 },
+  { id: 9,  name: 'Джекпот-зона',     price: 80,  hue: 13 },
+  { id: 10, name: 'Красный дьявол',   price: 100, hue: 0, maxReward: 150, maxChance: 10 },
 ];
 
 // Множители: [множитель, вес%]. Средний возврат ≈ 66.5%.
