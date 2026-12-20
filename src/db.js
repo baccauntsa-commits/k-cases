@@ -3,9 +3,7 @@ import { config } from './config.js';
 
 export const pool = new pg.Pool({
   connectionString: config.databaseUrl,
-  ssl: config.databaseUrl && !/localhost|127\.0\.0\.1/.test(config.databaseUrl)
-    ? { rejectUnauthorized: false }
-    : undefined,
+  ssl: process.env.PGSSL === 'require' ? { rejectUnauthorized: false } : undefined,
   max: 10,
 });
 
