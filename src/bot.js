@@ -32,7 +32,11 @@ bot.command('rules', (ctx) => ctx.reply(RULES_TEXT));
 // ---------- Оплата Telegram Stars ----------
 bot.on('pre_checkout_query', async (ctx) => {
   // payload формат: buy_<stars>K_<userId>
-  const ok = /^buy_\d+K_\d+$/.test(ctx.preCheckoutQuery.invoice_payload || '');
+  const query = ctx.preCheckoutQuery;
+  const match = /^buy_(\d+)K_(\d+)$/.exec(query.invoice_payload || '');
+  const ok = !!match && Number(match[2]) === ctx.from.id &&
+    ECONOMY.STAR_PACKAGES.includes(Number(match[1])) &&
+    query.currency === 'XTR' && query.total_amount === Number(match[1]);
   await ctx.answerPreCheckoutQuery(ok ? true : 'Ошибка заказа, попробуйте ещё раз');
 });
 
@@ -45,6 +49,11 @@ bot.on('message:successful_payment', async (ctx) => {
   const stars = Number(m[1]);
   const kAmount = stars * ECONOMY.STARS_RATE;
   const userId = Number(m[2]);
+  if (userId !== ctx.from.id || p.currency !== 'XTR' ||
+      p.total_amount !== stars || !ECONOMY.STAR_PACKAGES.includes(stars)) {
+    console.error('Payment rejected due to mismatched details', chargeId);
+    return;
+  }
 
   // Защита от двойного зачисления: charge_id уникален
   const client = await pool.connect();
@@ -54,7 +63,7 @@ bot.on('message:successful_payment', async (ctx) => {
       `INSERT INTO payments (charge_id, user_id, stars, k_amount)
        VALUES ($1,$2,$3,$4)
        ON CONFLICT (charge_id) DO NOTHING
-       RETURNING id`,
+       RETURNING charge_id`,
       [chargeId, userId, stars, kAmount]
     );
     if (ins.rowCount === 0) {
@@ -121,12 +130,16 @@ async function pendingList() {
   );
   if (rows.length === 0) return { text: '🎁 Нет заявок в ожидании.', kb: null };
   let text = '🎁 Заявки на вывод (pending):\n\n';
+  const kb = new InlineKeyboard();
   for (const r of rows) {
     const name = r.first_name || 'Без имени';
     const link = r.username ? `@${r.username}` : `tg://user?id=${r.uid}`;
     text += `#${r.id} — ${r.amount_k} K (${r.stars} ⭐)\n${name} — ${link}\n\n`;
+    kb.url(`👤 #${r.id}`, `tg://user?id=${r.uid}`)
+      .text('✅', `wd_done_${r.id}`)
+      .text('↩️', `wd_ret_${r.id}`).row();
   }
-  return { text, kb: rows[0] ? wdButtons(rows[0].id) : null };
+  return { text, kb };
 }
 
 bot.callbackQuery('adm_stats', async (ctx) => {
@@ -194,7 +207,7 @@ bot.callbackQuery(/^wd_ret_(\d+)$/, async (ctx) => {
   try {
     await bot.api.sendMessage(
       uid,
-      `↩️ Заявка #${id} отклонена, ${ECONOMY.WITHDRAW_K} K возвращены на баланс.\n\n` +
+      `↩️ Заявка #${id} отклонена, средства возвращены на баланс.\n\n` +
         `Причина: проверьте, что у вас открыт чат с ботом и нет ограничений на получение подарков (вывод недоступен для звёзд и Telegram Premium), и попробуйте снова.`
     );
   } catch {}
@@ -231,3 +244,4 @@ export async function createInvoiceLink(stars, userId) {
 bot.catch((err) => {
   console.error('Bot error:', err.error?.message || err.message);
 });
+
