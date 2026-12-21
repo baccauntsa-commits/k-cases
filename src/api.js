@@ -66,7 +66,7 @@ api.get('/me', async (req, res, next) => {
       withdraw_stars: ECONOMY.WITHDRAW_STARS,
       withdrawal_options: [{ stars: 15, amount_k: 150 }, { stars: 25, amount_k: 250 }],
       min_age_hours: ECONOMY.MIN_ACCOUNT_AGE_HOURS,
-      cases: CASES.map(({ id, name, price, hue, maxReward, maxChance }) => {
+      cases: CASES.map(({ id, name, icon, price, hue, maxReward, maxChance }) => {
         const chances = new Map();
         const total = MULTIPLIERS.reduce((sum, item) => sum + item.weight, 0);
         const special = maxReward ? maxChance : 0;
@@ -75,7 +75,7 @@ api.get('/me', async (req, res, next) => {
           const value = Math.max(1, Math.round(price * item.m));
           chances.set(value, (chances.get(value) || 0) + (100 - special) * item.weight / total);
         }
-        return { id, name, price, hue, outcomes: [...chances].map(([reward, chance]) => ({ reward, chance })) };
+        return { id, name, icon, price, hue, outcomes: [...chances].map(([reward, chance]) => ({ reward, chance })) };
       }),
     });
   } catch (e) { next(e); }
