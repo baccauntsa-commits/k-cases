@@ -30,8 +30,7 @@ api.use(async (req, res, next) => {
 
 // --- отдельный middleware: требует подписку (для игровых действий) ---
 async function requireSub(req, res, next) {
-  const ok = await isSubscribed(req.app.get('bot'), req.tgUser.id);
-  if (!ok) return res.status(403).json({ error: 'subscribe_required' });
+  if (!req.dbUser.age_ok) return res.status(403).json({ error: 'age_required' });
   next();
 }
 
@@ -65,8 +64,19 @@ api.get('/me', async (req, res, next) => {
       stars_rate: ECONOMY.STARS_RATE,
       withdraw_k: ECONOMY.WITHDRAW_K,
       withdraw_stars: ECONOMY.WITHDRAW_STARS,
+      withdrawal_options: [{ stars: 15, amount_k: 150 }, { stars: 25, amount_k: 250 }],
       min_age_hours: ECONOMY.MIN_ACCOUNT_AGE_HOURS,
-      cases: CASES.map(({ id, name, price, hue }) => ({ id, name, price, hue })),
+      cases: CASES.map(({ id, name, price, hue, maxReward, maxChance }) => {
+        const chances = new Map();
+        const total = MULTIPLIERS.reduce((sum, item) => sum + item.weight, 0);
+        const special = maxReward ? maxChance : 0;
+        if (special) chances.set(maxReward, special);
+        for (const item of MULTIPLIERS) {
+          const value = Math.max(1, Math.round(price * item.m));
+          chances.set(value, (chances.get(value) || 0) + (100 - special) * item.weight / total);
+        }
+        return { id, name, price, hue, outcomes: [...chances].map(([reward, chance]) => ({ reward, chance })) };
+      }),
     });
   } catch (e) { next(e); }
 });
@@ -150,6 +160,10 @@ api.post('/ad/start', requireSub, async (req, res, next) => {
 
 // --- Реклама: завершение (минимум 8 сек, лимит 2/час на сервере) ---
 api.post('/ad/finish', requireSub, async (req, res, next) => {
+  // Client-reported completion and elapsed time cannot prove an ad was shown.
+  // Disable rewards until authenticated server-side verification is available.
+  return res.status(503).json({ error: 'ad_verification_unavailable' });
+  /*
   try {
     const adId = Number(req.body?.ad_id);
     if (!adId) return res.status(400).json({ error: 'bad_ad' });
@@ -190,6 +204,7 @@ api.post('/ad/finish', requireSub, async (req, res, next) => {
       client.release();
     }
   } catch (e) { next(e); }
+  */
 });
 
 // --- Покупка за Stars: ссылка на инвойс ---
@@ -206,6 +221,9 @@ api.post('/buy/link', requireSub, async (req, res, next) => {
 // --- Заявка на вывод ---
 api.post('/withdraw', requireSub, async (req, res, next) => {
   try {
+    const stars = Number(req.body?.stars);
+    if (![15, 25].includes(stars)) return res.status(400).json({ error: 'bad_withdrawal_option' });
+    const amountK = stars * ECONOMY.WITHDRAW_RATE;
     if (!rateLimit(req.tgUser.id, 'wd', 3, 60_000))
       return res.status(429).json({ error: 'too_fast' });
 
@@ -220,7 +238,7 @@ api.post('/withdraw', requireSub, async (req, res, next) => {
       // K списываются сразу, атомарно
       const upd = await client.query(
         `UPDATE users SET balance = balance - $1 WHERE id = $2 AND balance >= $1 RETURNING balance`,
-        [ECONOMY.WITHDRAW_K, req.tgUser.id]
+        [amountK, req.tgUser.id]
       );
       if (upd.rowCount === 0) {
         await client.query('ROLLBACK');
@@ -228,11 +246,11 @@ api.post('/withdraw', requireSub, async (req, res, next) => {
       }
       const { rows } = await client.query(
         `INSERT INTO withdrawals (user_id, amount_k, stars) VALUES ($1,$2,$3) RETURNING id`,
-        [req.tgUser.id, ECONOMY.WITHDRAW_K, ECONOMY.WITHDRAW_STARS]
+        [req.tgUser.id, amountK, stars]
       );
-      await tx(client, req.tgUser.id, 'withdraw', -ECONOMY.WITHDRAW_K, `Заявка на вывод #${rows[0].id}`);
+      await tx(client, req.tgUser.id, 'withdraw', -amountK, `Заявка на вывод #${rows[0].id}`);
       await client.query('COMMIT');
-      wd = { id: rows[0].id, user_id: req.tgUser.id, amount_k: ECONOMY.WITHDRAW_K, stars: ECONOMY.WITHDRAW_STARS, username: req.tgUser.username, first_name: req.tgUser.first_name };
+      wd = { id: rows[0].id, user_id: req.tgUser.id, amount_k: amountK, stars, balance: upd.rows[0].balance, username: req.tgUser.username, first_name: req.tgUser.first_name };
     } catch (e) {
       await client.query('ROLLBACK');
       throw e;
@@ -241,7 +259,7 @@ api.post('/withdraw', requireSub, async (req, res, next) => {
     }
 
     try { await notifyAdminNewWithdrawal(wd); } catch (e) { console.error('notify admin failed', e.message); }
-    res.json({ ok: true, id: wd.id, balance: 0 });
+    res.json({ ok: true, id: wd.id, balance: wd.balance });
   } catch (e) { next(e); }
 });
 
@@ -261,3 +279,4 @@ api.get('/history', async (req, res, next) => {
     res.json({ tx: rows, withdrawals: wds });
   } catch (e) { next(e); }
 });
+
