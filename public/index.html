@@ -7,7 +7,7 @@
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://sad.adsgram.ai/js/sad.min.js"></script>
 <style>
-  :root { --bg:#0b0b0f; --card:#15151d; --card2:#1c1c26; --text:#fff; --muted:#9a9aa8; --accent:#fff; --red:#ff4d4f; --green:#4ade80; }
+  :root { --bg:#101729; --card:#1c2641; --card2:#283455; --text:#fff; --muted:#a9b5d3; --accent:#806bff; --red:#ff707b; --green:#4adead; }
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body { height:100%; }
   body { background:var(--bg); color:var(--text); font-family:-apple-system,'Segoe UI',Roboto,sans-serif; display:flex; flex-direction:column; overflow:hidden; }
@@ -20,7 +20,7 @@
   .gate h2 { font-size:22px; margin-bottom:10px; }
   .gate p { color:var(--muted); font-size:15px; margin-bottom:24px; max-width:320px; }
   .btn { display:block; width:100%; max-width:320px; padding:14px; margin:8px 0; border:none; border-radius:14px; font-size:16px; font-weight:600; cursor:pointer; background:var(--card2); color:var(--text); }
-  .btn.primary { background:#fff; color:#0b0b0f; }
+  .btn.primary { background:linear-gradient(120deg,#5b70ff,#9a5df5); color:#fff; box-shadow:0 6px 24px #705eff50; }
   .btn:active { transform:scale(.98); }
 
   /* ---------- Верхняя панель ---------- */
@@ -36,7 +36,7 @@
 
   .cases { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; }
   @media (min-width:420px){ .cases{ grid-template-columns:repeat(3,1fr); } }
-  .case { background:var(--card); border-radius:18px; padding:18px 12px 14px; text-align:center; position:relative; overflow:hidden; }
+  .case { background:radial-gradient(circle at 50% 25%,#574992,#1a2340 70%); border:1px solid #ffffff20; border-radius:18px; padding:18px 12px 14px; text-align:center; position:relative; overflow:hidden; }
   .case .k { font-size:64px; font-weight:900; line-height:1; text-shadow:0 0 24px currentColor; transition:transform .15s; }
   .case .price { margin-top:10px; font-size:14px; font-weight:700; background:var(--card2); display:inline-block; padding:4px 12px; border-radius:10px; }
   .case.shake .k { animation:shake .5s; }
@@ -50,7 +50,7 @@
   .win .amount { font-size:56px; font-weight:900; color:var(--green); text-shadow:0 0 30px var(--green); }
   .win .lbl { color:var(--muted); margin:8px 0 20px; }
 
-  .card { background:var(--card); border-radius:16px; padding:16px; margin-bottom:12px; }
+  .card { background:linear-gradient(135deg,#242f50,#1a2340); border:1px solid #ffffff18; border-radius:16px; padding:16px; margin-bottom:12px; }
   .card h3 { font-size:16px; margin-bottom:6px; }
   .card p { color:var(--muted); font-size:14px; line-height:1.45; }
   .card .row { display:flex; align-items:center; justify-content:space-between; margin-top:12px; gap:10px; }
@@ -104,6 +104,8 @@
   <main>
     <!-- КЕЙСЫ -->
     <section id="page-cases" class="page on">
+      <h2 style="margin:18px 0 6px">Космические кейсы ✨</h2>
+      <p class="small" style="margin-bottom:16px">Выбери кейс и узнай шансы перед открытием</p>
       <div class="cases" id="casesGrid"></div>
       <p class="small" style="margin-top:12px;text-align:center">Открытие кейса — это игра. Выигрыш не гарантирован.</p>
     </section>
@@ -226,7 +228,8 @@ function renderMe() {
     el.className = 'case'; el.id = 'case' + c.id;
     const sat = 85, light = 55;
     el.innerHTML = `<div class="flash"></div>
-      <div class="k" style="color:hsl(${c.hue},${sat}%,${light}%)">K</div>
+      <div class="k">${c.icon}</div>
+      <div style="font-weight:700;margin-top:8px">${c.name}</div>
       <div class="price">${c.price} K</div>`;
     el.onclick = () => {
       const outcomes = c.outcomes.map(o => `${o.reward} K — ${Number(o.chance.toFixed(2))}%`).join('\n');
