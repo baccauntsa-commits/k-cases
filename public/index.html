@@ -82,7 +82,8 @@
 <div id="gateAge" class="gate on">
   <h2>🔞 Только для взрослых</h2>
   <p>Приложение предназначено для лиц старше 18 лет. Подтверди свой возраст, чтобы продолжить.</p>
-  <button class="btn primary" onclick="confirmAge()">Мне есть 18</button>
+  <button class="btn primary" onclick="confirmAge()">Да, мне есть 18</button>
+  <button class="btn" onclick="window.Telegram?.WebApp?.close()">Нет</button>
 </div>
 
 <!-- Гейт подписки -->
@@ -111,10 +112,10 @@
     <section id="page-tasks" class="page">
       <div class="card">
         <h3>📺 Смотреть рекламу</h3>
-        <p>+1 K за просмотр. Максимум 2 просмотра в час.</p>
+        <p>Реклама временно недоступна: подтверждение просмотра настраивается.</p>
         <div class="row">
           <span class="small" id="adLeft">Просмотров осталось: 2</span>
-          <button class="btn sm primary" id="adBtn" onclick="watchAd()">Смотреть</button>
+          <button class="btn sm primary" id="adBtn" disabled>Скоро</button>
         </div>
       </div>
       <div class="card">
@@ -136,11 +137,12 @@
       </div>
       <div class="card">
         <h3>🎁 Вывод в подарок</h3>
-        <p>Ровно 150 K = подарок на 15 ⭐ (курс 10 K = 1 ⭐). Заявка обрабатывается вручную.</p>
-        <p class="small" style="margin-top:8px">Подарок отправляется вручную, только если у тебя открыт чат с ботом и нет ограничений на получение подарков (не для звёзд и не для Telegram Premium). Если отправить нельзя — заявка отклоняется, K возвращаются.</p>
+        <p>150 K — подарок стоимостью 15 ⭐; 250 K — подарок стоимостью 25 ⭐. Заявки обрабатываются вручную.</p>
+        <p class="small" style="margin-top:8px">Вывод только подарком, не звёздами. При продаже подарка Telegram может начислить меньше звёзд, чем его цена. Если личные сообщения закрыты, за сообщения взимается плата или действуют другие ограничения, заявку могут отклонить, а K вернут на баланс.</p>
         <div class="row">
           <span class="small" id="wdState"></span>
-          <button class="btn sm primary" id="wdBtn" onclick="withdraw()">Вывести 150 K</button>
+          <button class="btn sm primary" id="wdBtn" onclick="withdraw(15)">Подарок 15 ⭐</button>
+          <button class="btn sm primary" id="wdBtn25" onclick="withdraw(25)">Подарок 25 ⭐</button>
         </div>
       </div>
     </section>
@@ -193,7 +195,7 @@ async function api(path, body, method) {
 /* ---------- Гейты ---------- */
 async function confirmAge() {
   haptic();
-  try { await api('/age', {}); } catch(e){}
+  try { await api('/age', {}); } catch(e){ alert('Не удалось подтвердить возраст. Попробуйте снова.'); return; }
   document.getElementById('gateAge').classList.remove('on');
   await checkSub(false);
 }
@@ -208,14 +210,9 @@ function openChannel() {
 async function checkSub(manual) {
   try { me = await api('/me'); } catch(e){ return; }
   renderMe();
-  if (me.subscribed) {
-    document.getElementById('gateSub').classList.remove('on');
-    document.getElementById('app').style.display = 'flex';
-    if (manual) { haptic('success'); loadHistory(); }
-  } else {
-    document.getElementById('app').style.display = 'none';
-    document.getElementById('gateSub').classList.add('on');
-  }
+  document.getElementById('gateSub').classList.remove('on');
+  document.getElementById('app').style.display = 'flex';
+  if (manual) { haptic('success'); loadHistory(); }
 }
 
 /* ---------- Рендер ---------- */
@@ -231,7 +228,10 @@ function renderMe() {
     el.innerHTML = `<div class="flash"></div>
       <div class="k" style="color:hsl(${c.hue},${sat}%,${light}%)">K</div>
       <div class="price">${c.price} K</div>`;
-    el.onclick = () => openCase(c, el);
+    el.onclick = () => {
+      const outcomes = c.outcomes.map(o => `${o.reward} K — ${Number(o.chance.toFixed(2))}%`).join('\n');
+      if (confirm(`Кейс «${c.name}» — ${c.price} K\n\nВозможные награды:\n${outcomes}\n\nОткрыть кейс?`)) openCase(c, el);
+    };
     grid.appendChild(el);
   }
   // Пакеты
@@ -253,15 +253,10 @@ function renderMe() {
 function updateWalletState() {
   const st = document.getElementById('wdState');
   const btn = document.getElementById('wdBtn');
-  const hours = me.min_age_hours;
-  if (me.balance >= me.withdraw_k) {
-    st.textContent = `Доступно: ${me.balance} K`;
-    btn.disabled = false; btn.style.opacity = 1;
-  } else {
-    st.textContent = `Нужно 150 K (у тебя ${me.balance})`;
-    btn.disabled = true; btn.style.opacity = .5;
-  }
-  btn.onclick = withdraw;
+  const btn25 = document.getElementById('wdBtn25');
+  st.textContent = `Доступно: ${me.balance} K`;
+  btn.disabled = me.balance < 150;
+  btn25.disabled = me.balance < 250;
 }
 
 function updateAdState() {
@@ -358,14 +353,15 @@ async function buyStars(stars) {
   } catch (e) { alert('Не удалось создать счёт'); }
 }
 
-async function withdraw() {
+async function withdraw(stars) {
   haptic();
-  if (me.balance < me.withdraw_k) return;
-  if (!confirm(`Списать ${me.withdraw_k} K и создать заявку на подарок (${me.withdraw_stars} ⭐)?`)) return;
+  const amount = stars * 10;
+  if (me.balance < amount) return;
+  if (!confirm(`Списать ${amount} K и создать заявку на подарок стоимостью ${stars} ⭐?`)) return;
   try {
-    const r = await api('/withdraw', {});
-    me.balance = 0;
-    document.getElementById('bal').textContent = 0;
+    const r = await api('/withdraw', { stars });
+    me.balance = r.balance;
+    document.getElementById('bal').textContent = r.balance;
     updateWalletState();
     haptic('success');
     alert(`Заявка #${r.id} создана! Ожидай обработки администратором.`);
@@ -421,12 +417,8 @@ function go(page, btn) {
     me = await api('/me');
     if (me.age_ok) {
       document.getElementById('gateAge').classList.remove('on');
-      if (me.subscribed) {
-        document.getElementById('app').style.display = 'flex';
-        renderMe();
-      } else {
-        document.getElementById('gateSub').classList.add('on');
-      }
+      document.getElementById('app').style.display = 'flex';
+      renderMe();
     }
   } catch (e) {
     // initData невалиден — покажем 18+ гейт, дальше всё равно потребуется валидный initData
@@ -435,3 +427,4 @@ function go(page, btn) {
 </script>
 </body>
 </html>
+
